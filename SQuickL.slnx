@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/QuickSql.App/QuickSql.App.csproj" />
+    <Project Path="src/QuickSql.Core/QuickSql.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/QuickSql.Tests/QuickSql.Tests.csproj" />
+  </Folder>
+</Solution>
