@@ -1,5 +1,6 @@
 using System.Text.Json;
 using QuickSql.Core.Models;
+using QuickSql.Core.Security;
 
 namespace QuickSql.Core.Storage;
 
@@ -38,12 +39,50 @@ public sealed class SettingsStore
         {
             string json = File.ReadAllText(_settingsPath);
             var settings = JsonSerializer.Deserialize<AppSettings>(json, JsonOptions);
-            return settings ?? new AppSettings();
+            if (settings is null)
+            {
+                return new AppSettings();
+            }
+
+            if (MigratePlaintextSecrets(settings))
+            {
+                Save(settings);
+            }
+
+            return settings;
         }
         catch
         {
             return new AppSettings();
         }
+    }
+
+    private static bool MigratePlaintextSecrets(AppSettings settings)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return false;
+        }
+
+        bool migrated = false;
+        foreach (var profile in settings.Connections)
+        {
+            if (!string.IsNullOrEmpty(profile.EncryptedPassword) &&
+                !DpapiSecretProtector.IsProtected(profile.EncryptedPassword))
+            {
+                profile.EncryptedPassword = DpapiSecretProtector.Protect(profile.EncryptedPassword);
+                migrated = true;
+            }
+
+            if (!string.IsNullOrEmpty(profile.EncryptedCustomConnectionString) &&
+                !DpapiSecretProtector.IsProtected(profile.EncryptedCustomConnectionString))
+            {
+                profile.EncryptedCustomConnectionString = DpapiSecretProtector.Protect(profile.EncryptedCustomConnectionString);
+                migrated = true;
+            }
+        }
+
+        return migrated;
     }
 
     public void Save(AppSettings settings)

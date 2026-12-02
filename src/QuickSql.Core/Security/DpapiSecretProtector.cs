@@ -14,6 +14,9 @@ public static class DpapiSecretProtector
     private const string Prefix = "dpapi:";
     private static readonly byte[] Entropy = Encoding.UTF8.GetBytes("QuickSql.Dpapi.v1");
 
+    public static bool IsProtected(string? value) =>
+        !string.IsNullOrEmpty(value) && value.StartsWith(Prefix, StringComparison.Ordinal);
+
     public static string Protect(string? plainText)
     {
         if (string.IsNullOrEmpty(plainText))

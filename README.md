@@ -6,7 +6,8 @@ Utilitário leve para Windows (estilo Ditto) em **C# / .NET 10 (WinForms)** para
 
 - **Acesso instantâneo (System Tray):** roda em segundo plano na bandeja, abre/oculta por atalho global (padrão `Ctrl + Shift + Q`), foca no editor SQL e oculta ao pressionar `Esc` ou perder foco (com opção **Fixar/Pin**).
 - **Editor SQL estilo DBeaver Dark:** destaque de sintaxe para keywords, funções, tabelas, strings, números e comentários, além de **Intellisense simples** (`Tab` / `Enter` completa a palavra).
-- **Somente leitura e segurança:** bloqueia comandos de escrita/DDL/execução (`INSERT`, `UPDATE`, `DELETE`, `DROP`, `ALTER`, `TRUNCATE`, `EXEC`, `SELECT ... INTO`), aplica limite configurável (`TOP N`, padrão `50`) e timeouts curtos.
+- **Somente leitura e segurança:** bloqueia comandos de escrita/DDL/execução (`INSERT`, `UPDATE`, `DELETE`, `DROP`, `ALTER`, `TRUNCATE`, `EXEC`, `OPENQUERY`, `OPENROWSET`, `OPENDATASOURCE`, `SELECT ... INTO` e hints de bloqueio como `UPDLOCK`/`XLOCK`/`HOLDLOCK`/`TABLOCK`), aplica limite configurável (`TOP N`, padrão `50`) e timeouts curtos.
+  - **Recomendação (defesa em profundidade):** a validação léxica é client-side e `ApplicationIntent=ReadOnly` é opcional (atuando apenas no roteamento de réplicas em *AlwaysOn Availability Groups*). Em ambientes críticos ou de produção, configure a conexão com um login SQL dedicado que possua apenas a role `db_datareader` (sem permissões de escrita).
 - **Cache local em JSON:** armazena o último resultado de cada query para abertura instantânea, exibindo data/hora e permitindo reexecução assíncrona (`F5`).
 - **Grade rápida e cópia:** filtro instantâneo em memória em todas as colunas (`Ctrl + F`), duplo clique ou `Ctrl + C` para copiar célula(s) e `Ctrl + Shift + C` / menu de contexto para copiar linha em **TSV** ou **CSV**.
 - **Segredos protegidos:** senhas e connection strings criptografadas localmente com **Windows DPAPI** (`%LocalAppData%\SQuickL\config.json`).

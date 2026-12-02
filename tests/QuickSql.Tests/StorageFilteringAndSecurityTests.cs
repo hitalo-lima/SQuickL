@@ -24,6 +24,58 @@ public sealed class StorageFilteringAndSecurityTests
     }
 
     [Fact]
+    public void SettingsStore_LoadMigratesPlaintextSecretsToDpapi()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+
+        string tempDir = Path.Combine(Path.GetTempPath(), "QuickSqlSettingsTests_" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tempDir);
+        try
+        {
+            string settingsPath = Path.Combine(tempDir, "config.json");
+            const string rawPassword = "PlainPassword!123";
+            const string rawConnStr = "Server=localhost;Database=Test;User Id=sa;Password=PlainPassword!123;";
+
+            var legacySettings = new AppSettings
+            {
+                Connections =
+                [
+                    new ConnectionProfile
+                    {
+                        Name = "Legacy",
+                        Server = "localhost",
+                        Database = "Test",
+                        AuthMode = AuthMode.SqlAuthentication,
+                        Username = "reader",
+                        EncryptedPassword = rawPassword,
+                        EncryptedCustomConnectionString = rawConnStr
+                    }
+                ]
+            };
+
+            var store = new SettingsStore(settingsPath);
+            store.Save(legacySettings);
+
+            var loaded = store.Load();
+            Assert.Single(loaded.Connections);
+
+            var conn = loaded.Connections[0];
+            Assert.True(DpapiSecretProtector.IsProtected(conn.EncryptedPassword));
+            Assert.True(DpapiSecretProtector.IsProtected(conn.EncryptedCustomConnectionString));
+            Assert.Equal(rawPassword, DpapiSecretProtector.Unprotect(conn.EncryptedPassword));
+            Assert.Equal(rawConnStr, DpapiSecretProtector.Unprotect(conn.EncryptedCustomConnectionString));
+
+            string persistedJson = File.ReadAllText(settingsPath);
+            Assert.DoesNotContain(rawPassword, persistedJson);
+            Assert.Contains("dpapi:", persistedJson);
+        }
+        finally
+        {
+            if (Directory.Exists(tempDir)) Directory.Delete(tempDir, true);
+        }
+    }
+
+    [Fact]
     public async Task QueryCacheStore_SavesAndLoadsJsonResult()
     {
         string tempDir = Path.Combine(Path.GetTempPath(), "QuickSqlTests_" + Guid.NewGuid().ToString("N"));

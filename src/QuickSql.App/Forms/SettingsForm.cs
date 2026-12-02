@@ -254,6 +254,19 @@ public sealed class SettingsForm : Form
         connRight.Controls.Add(testFlow, 0, 5);
         connRight.SetColumnSpan(testFlow, 2);
 
+        var securityHintLabel = new Label
+        {
+            Dock = DockStyle.Top,
+            AutoSize = true,
+            MaximumSize = new Size(560, 0),
+            ForeColor = DBeaverDarkTheme.MutedForeground,
+            Font = new Font("Segoe UI", 8.5F, FontStyle.Regular),
+            Margin = new Padding(0, 10, 0, 0),
+            Text = "Dica de segurança: use um login SQL com permissão apenas db_datareader (ApplicationIntent=ReadOnly só atua em AlwaysOn AG)."
+        };
+        connRight.Controls.Add(securityHintLabel, 0, 6);
+        connRight.SetColumnSpan(securityHintLabel, 2);
+
         panelConn.Controls.Add(connLeft, 0, 0);
         panelConn.Controls.Add(connRight, 1, 0);
 
