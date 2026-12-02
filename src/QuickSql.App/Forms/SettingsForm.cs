@@ -9,6 +9,7 @@ using QuickSql.Core.Models;
 using QuickSql.Core.Security;
 using QuickSql.Core.Sql;
 using QuickSql.Core.Storage;
+using QuickSql.Core.Updates;
 
 namespace QuickSql.App.Forms;
 
@@ -532,8 +533,53 @@ public sealed class SettingsForm : Form
         panelGeneral.Controls.Add(cacheFlow, 0, 5);
 
         var generalWrap = new Panel { Dock = DockStyle.Fill, Visible = false };
-        var clearFlow = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(8, 0, 0, 0) };
-        clearFlow.Controls.Add(clearCacheBtn);
+        var clearFlow = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(8, 0, 0, 0), WrapContents = false };
+        var checkUpdateBtn = CreateButton("Verificar Atualizações", 170, DBeaverDarkTheme.ToolbarBackground);
+        checkUpdateBtn.Margin = new Padding(10, 8, 0, 0);
+        var versionLbl = CreateMutedLabel($"Versão v{GitHubUpdateService.GetCurrentVersionString()}");
+        versionLbl.Margin = new Padding(12, 13, 0, 0);
+        checkUpdateBtn.Click += async (_, _) =>
+        {
+            checkUpdateBtn.Enabled = false;
+            versionLbl.Text = "Verificando...";
+            try
+            {
+                var updater = new GitHubUpdateService();
+                var res = await updater.CheckForUpdatesAsync();
+                if (!res.IsUpdateAvailable)
+                {
+                    versionLbl.Text = $"Versão v{res.CurrentVersion} (atualizada)";
+                    versionLbl.ForeColor = DBeaverDarkTheme.SuccessForeground;
+                }
+                else
+                {
+                    versionLbl.Text = $"Nova versão v{res.LatestVersion} disponível!";
+                    versionLbl.ForeColor = DBeaverDarkTheme.SqlTable;
+                    var ask = MessageBox.Show(
+                        this,
+                        $"Nova versão v{res.LatestVersion} disponível! Deseja baixar e instalar agora?",
+                        "Atualização SQuickL",
+                        MessageBoxButtons.YesNo,
+                        MessageBoxIcon.Information);
+                    if (ask == DialogResult.Yes && !string.IsNullOrWhiteSpace(res.DownloadUrl))
+                    {
+                        await updater.DownloadAndLaunchInstallerAsync(res.DownloadUrl);
+                        Application.Exit();
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                versionLbl.Text = $"Erro: {ex.Message}";
+                versionLbl.ForeColor = DBeaverDarkTheme.ErrorForeground;
+            }
+            finally
+            {
+                checkUpdateBtn.Enabled = true;
+            }
+        };
+
+        clearFlow.Controls.AddRange([clearCacheBtn, checkUpdateBtn, versionLbl]);
         generalWrap.Controls.Add(clearFlow);
         generalWrap.Controls.Add(panelGeneral);
 

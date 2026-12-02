@@ -9,6 +9,7 @@ using QuickSql.Core.Models;
 using QuickSql.Core.Security;
 using QuickSql.Core.Sql;
 using QuickSql.Core.Storage;
+using QuickSql.Core.Updates;
 
 namespace QuickSql.App.Forms;
 
@@ -32,6 +33,8 @@ public sealed class MainForm : Form
     private readonly SqlExecutionService _sqlService;
     private readonly SchemaMetadataService _schemaService;
     private readonly GlobalHotkeyManager _hotkeyManager = new();
+    private readonly GitHubUpdateService _updateService = new();
+    private UpdateCheckResult? _availableUpdate;
 
     private AppSettings _settings;
     private bool _allowShow;
@@ -58,6 +61,7 @@ public sealed class MainForm : Form
     private readonly Button _runButton;
     private readonly Button _saveQueryButton;
     private readonly Button _refreshSchemaButton;
+    private readonly Button _updateButton;
     private readonly Button _pinButton;
     private readonly Button _settingsButton;
 
@@ -186,13 +190,19 @@ public sealed class MainForm : Form
             Padding = Padding.Empty
         };
 
+        _updateButton = CreateToolbarButton("⬇ Atualizar", DBeaverDarkTheme.AccentBlue);
+        _updateButton.ForeColor = Color.White;
+        _updateButton.FlatAppearance.BorderSize = 0;
+        _updateButton.Visible = false;
+        _updateButton.Click += async (_, _) => await InstallAvailableUpdateAsync();
+
         _pinButton = CreateToolbarButton("📌 Fixar", DBeaverDarkTheme.PanelBackground);
         _pinButton.Click += (_, _) => TogglePin();
 
         _settingsButton = CreateToolbarButton("⚙ Config", DBeaverDarkTheme.PanelBackground);
         _settingsButton.Click += (_, _) => OpenSettings();
 
-        rightFlow1.Controls.AddRange([_pinButton, _settingsButton]);
+        rightFlow1.Controls.AddRange([_updateButton, _pinButton, _settingsButton]);
         barRow1.Controls.Add(leftFlow1, 0, 0);
         barRow1.Controls.Add(rightFlow1, 1, 0);
 
@@ -308,12 +318,14 @@ public sealed class MainForm : Form
 
         _clearFilterButton = new Button
         {
-            Text = "✕",
-            Size = new Size(28, 24),
+            Text = "×",
+            Size = new Size(26, 23),
+            Padding = Padding.Empty,
+            TextAlign = ContentAlignment.MiddleCenter,
             FlatStyle = FlatStyle.Flat,
             BackColor = DBeaverDarkTheme.ToolbarBackground,
             ForeColor = DBeaverDarkTheme.Foreground,
-            Font = DBeaverDarkTheme.CreateUiFont(8.5f),
+            Font = DBeaverDarkTheme.CreateUiFont(10.5f, FontStyle.Bold),
             Cursor = Cursors.Hand,
             Margin = new Padding(0, 1, 8, 0)
         };
@@ -398,6 +410,8 @@ public sealed class MainForm : Form
 
         int split = Math.Clamp(_settings.SplitterDistance, 110, Math.Max(150, Height - 240));
         _splitContainer.SplitterDistance = split;
+
+        _ = CheckForUpdatesSilentAsync();
     }
 
     protected override void WndProc(ref Message m)
@@ -1224,6 +1238,72 @@ public sealed class MainForm : Form
         _pinButton.BackColor = _isPinned ? DBeaverDarkTheme.AccentBlue : DBeaverDarkTheme.PanelBackground;
         _pinButton.ForeColor = _isPinned ? Color.White : DBeaverDarkTheme.Foreground;
         _pinButton.Text = _isPinned ? "📌 Fixado" : "📌 Fixar";
+    }
+
+    private async Task CheckForUpdatesSilentAsync()
+    {
+        try
+        {
+            await Task.Delay(4000);
+            var result = await _updateService.CheckForUpdatesAsync();
+            if (!result.IsUpdateAvailable || IsDisposed) return;
+
+            _availableUpdate = result;
+            if (IsHandleCreated)
+            {
+                BeginInvoke(() =>
+                {
+                    _updateButton.Text = $"⬇ v{result.LatestVersion}";
+                    _updateButton.Visible = true;
+                    _trayIcon.ShowBalloonTip(
+                        4000,
+                        "SQuickL — Atualização disponível",
+                        $"Nova versão v{result.LatestVersion} disponível. Abra o SQuickL para atualizar.",
+                        ToolTipIcon.Info);
+                });
+            }
+        }
+        catch
+        {
+            // Silent background check
+        }
+    }
+
+    private async Task InstallAvailableUpdateAsync()
+    {
+        if (_availableUpdate is null || string.IsNullOrWhiteSpace(_availableUpdate.DownloadUrl)) return;
+
+        _suppressAutoHide = true;
+        TopMost = false;
+        try
+        {
+            var confirm = MessageBox.Show(
+                this,
+                $"Deseja baixar e instalar a versão v{_availableUpdate.LatestVersion} agora?\n(Suas conexões e queries serão mantidas.)",
+                "Atualizar SQuickL",
+                MessageBoxButtons.YesNo,
+                MessageBoxIcon.Question);
+
+            if (confirm != DialogResult.Yes) return;
+
+            _updateButton.Enabled = false;
+            _updateButton.Text = "Baixando...";
+            ShowToast("Baixando atualização...", DBeaverDarkTheme.SqlVariable);
+
+            await _updateService.DownloadAndLaunchInstallerAsync(_availableUpdate.DownloadUrl);
+            ExitApplication();
+        }
+        catch (Exception ex)
+        {
+            _updateButton.Enabled = true;
+            _updateButton.Text = $"⬇ v{_availableUpdate.LatestVersion}";
+            ShowToast($"Erro ao atualizar: {ex.Message}", DBeaverDarkTheme.ErrorForeground);
+        }
+        finally
+        {
+            TopMost = _isPinned;
+            _suppressAutoHide = false;
+        }
     }
 
     private string GetActiveCacheKey()
