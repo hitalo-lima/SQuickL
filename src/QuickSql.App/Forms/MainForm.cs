@@ -405,13 +405,12 @@ public sealed class MainForm : Form
         base.OnHandleCreated(e);
 
         RegisterConfiguredHotkey();
+        _ = CheckForUpdatesSilentAsync();
         PopulateSelectors();
         await LoadInitialStateAsync();
 
         int split = Math.Clamp(_settings.SplitterDistance, 110, Math.Max(150, Height - 240));
         _splitContainer.SplitterDistance = split;
-
-        _ = CheckForUpdatesSilentAsync();
     }
 
     protected override void WndProc(ref Message m)
@@ -1244,7 +1243,6 @@ public sealed class MainForm : Form
     {
         try
         {
-            await Task.Delay(4000);
             var result = await _updateService.CheckForUpdatesAsync();
             if (!result.IsUpdateAvailable || IsDisposed) return;
 
@@ -1255,6 +1253,8 @@ public sealed class MainForm : Form
                 {
                     _updateButton.Text = $"⬇ v{result.LatestVersion}";
                     _updateButton.Visible = true;
+                    _updateButton.Parent?.Parent?.PerformLayout();
+                    ShowToast($"Nova versão v{result.LatestVersion} disponível!", DBeaverDarkTheme.SqlTable);
                     _trayIcon.ShowBalloonTip(
                         4000,
                         "SQuickL — Atualização disponível",
